@@ -163,10 +163,13 @@ tasks.register('stageIkvmDesktopDependencies', Sync) {
         def reactFxJar = fileTree(ikvmDirectory.get().dir('desktop/lib')) {
             include 'reactfx-*.jar'
         }.singleFile
+        def nativeLoaderJar = fileTree(ikvmDirectory.get().dir('desktop/lib')) {
+            include 'native-lib-loader-*.jar'
+        }.singleFile
         project.exec {
             executable desktopJava.get().executablePath.asFile
             args '--add-exports', 'java.base/jdk.internal.org.objectweb.asm=ALL-UNNAMED',
-                 desktopPatches.asFile.absolutePath, graphicsJar.absolutePath, reactFxJar.absolutePath
+                 desktopPatches.asFile.absolutePath, graphicsJar.absolutePath, reactFxJar.absolutePath, nativeLoaderJar.absolutePath
         }
         project.exec {
             executable desktopJava.get().executablePath.asFile

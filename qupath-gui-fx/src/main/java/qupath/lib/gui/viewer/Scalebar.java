@@ -125,10 +125,12 @@ class Scalebar implements QuPathViewerListener {
 	}
 
 	public void updateScalebar() {
-		if (viewer == null) {
-//			scaleLine.setVisible(false);
-//			setText("");
-//			setText(null);
+		ImageServer<?> server = viewer == null ? null : viewer.getServer();
+		if (server == null) {
+			label.setText("");
+			canvas.setWidth(0);
+			lastDownsample = Double.NaN;
+			return;
 		}
 		try {
 //			scaleLine.setVisible(true);
@@ -140,7 +142,6 @@ class Scalebar implements QuPathViewerListener {
 			
 //			System.out.println("UPDATING SCALE BAR! " + currentDownsample);
 			
-			ImageServer<?> server = viewer.getServer();
 			// The scalebar is shown horizontally - so request the horizontal scale, if known
 			double scale = 1.0;
 			String unit = "px";

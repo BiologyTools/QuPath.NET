@@ -74,19 +74,10 @@ public class OpenslideServerBuilder implements ImageServerBuilder<BufferedImage>
 	
 	static {
 		try {
-			// Try loading OpenSlide-JNI - hopefully there is a version of OpenSlide on the PATH we should use
-			System.loadLibrary("openslide-jni");
-		} catch (UnsatisfiedLinkError e) {
-			try {
-				// If we didn't succeed, try loading dependencies in reverse order
-				logger.debug("Couldn't load OpenSlide directly, attempting to load dependencies first...");
-				for (var lib : WIN_LIBRARIES) {
-					System.loadLibrary(lib);
-				}
-			} catch (UnsatisfiedLinkError e2) {}
-		}
-		try {
-			// Finally try to get the library version
+			// IKVM puts the provider and OpenSlide in separate class loaders. JNI must load from OpenSlide's loader.
+			if (OpenslideServerBuilder.class.getClassLoader() == org.openslide.OpenSlide.class.getClassLoader()) {
+				preloadOpenSlide();
+			}
 			logger.info("OpenSlide version {}", org.openslide.OpenSlide.getLibraryVersion());
 		} catch (NoClassDefFoundError e) {
 			logger.warn("openslide.jar not found!");
@@ -104,6 +95,19 @@ public class OpenslideServerBuilder implements ImageServerBuilder<BufferedImage>
 				"and add them to your system PATH, including openslide-jni.");
 			}
 			openslideUnavailable = true;
+		}
+	}
+
+	private static void preloadOpenSlide() {
+		try {
+			System.loadLibrary("openslide-jni");
+		} catch (UnsatisfiedLinkError e) {
+			try {
+				logger.debug("Couldn't load OpenSlide directly, attempting to load dependencies first...");
+				for (var lib : WIN_LIBRARIES) {
+					System.loadLibrary(lib);
+				}
+			} catch (UnsatisfiedLinkError e2) {}
 		}
 	}
 	

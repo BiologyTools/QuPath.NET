@@ -16,10 +16,12 @@ import jdk.internal.org.objectweb.asm.Type;
 public class IkvmDesktopJarPatches {
     private static final String LOADER = "com/sun/glass/utils/NativeLibLoader";
     private static final String REACTFX = "org/reactfx/collection/";
+    private static final String NATIVE_EXTRACTOR = "org/scijava/nativelib/BaseJniExtractor";
 
     public static void main(String[] args) throws Exception {
         patchJar(Path.of(args[0]), LOADER, IkvmDesktopJarPatches::patchLoader);
         patchJar(Path.of(args[1]), REACTFX + "LiveListBase", IkvmDesktopJarPatches::addListListenerMethods);
+        patchJar(Path.of(args[2]), NATIVE_EXTRACTOR, IkvmDesktopJarPatches::patchNativeExtractor);
     }
 
     private static void patchJar(Path jar, String className, UnaryOperator<byte[]> patch) throws Exception {
@@ -105,6 +107,39 @@ public class IkvmDesktopJarPatches {
         }, 0);
         if (replacements[0] != 2)
             throw new IllegalStateException("Unexpected JavaFX NativeLibLoader layout");
+        return writer.toByteArray();
+    }
+
+    private static byte[] patchNativeExtractor(byte[] bytes) {
+        var writer = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+        var replacements = new int[1];
+        new ClassReader(bytes).accept(new ClassVisitor(Opcodes.ASM7, writer) {
+            @Override
+            public MethodVisitor visitMethod(int access, String name, String descriptor, String signature, String[] exceptions) {
+                var visitor = super.visitMethod(access, name, descriptor, signature, exceptions);
+                if (!name.equals("extractResource"))
+                    return visitor;
+                return new MethodVisitor(Opcodes.ASM7, visitor) {
+                    @Override
+                    public void visitMethodInsn(int opcode, String owner, String method, String desc, boolean isInterface) {
+                        if (opcode == Opcodes.INVOKESTATIC && owner.equals("java/io/File") && method.equals("createTempFile")
+                                && desc.equals("(Ljava/lang/String;Ljava/lang/String;)Ljava/io/File;")) {
+                            // File.createTempFile needs WinNTFileSystem.getNameMax0, which IKVM17 lacks.
+                            super.visitInsn(Opcodes.ICONST_0);
+                            super.visitTypeInsn(Opcodes.ANEWARRAY, "java/nio/file/attribute/FileAttribute");
+                            super.visitMethodInsn(Opcodes.INVOKESTATIC, "java/nio/file/Files", "createTempFile",
+                                    "(Ljava/lang/String;Ljava/lang/String;[Ljava/nio/file/attribute/FileAttribute;)Ljava/nio/file/Path;", false);
+                            super.visitMethodInsn(Opcodes.INVOKEINTERFACE, "java/nio/file/Path", "toFile", "()Ljava/io/File;", true);
+                            replacements[0]++;
+                        } else {
+                            super.visitMethodInsn(opcode, owner, method, desc, isInterface);
+                        }
+                    }
+                };
+            }
+        }, 0);
+        if (replacements[0] != 1)
+            throw new IllegalStateException("Unexpected SciJava BaseJniExtractor layout");
         return writer.toByteArray();
     }
 }

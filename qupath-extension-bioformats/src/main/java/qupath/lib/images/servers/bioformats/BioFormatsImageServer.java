@@ -76,8 +76,8 @@ import org.slf4j.LoggerFactory;
 import ome.units.UNITS;
 import ome.units.quantity.Length;
 import picocli.CommandLine;
-import picocli.CommandLine.Option;
-import picocli.CommandLine.Unmatched;
+import picocli.CommandLine.Model.CommandSpec;
+import picocli.CommandLine.Model.OptionSpec;
 import loci.common.DataTools;
 import loci.common.services.DependencyException;
 import loci.common.services.ServiceException;
@@ -1677,21 +1677,15 @@ public class BioFormatsImageServer extends AbstractTileableImageServer {
 	
 	static class BioFormatsArgs {
 		
-		@Option(names = {"--series", "-s"}, defaultValue = "-1", description = "Series number (0-based, must be < image count for the file)")
 		int series = -1;
 
-		@Option(names = {"--name", "-n"}, defaultValue = "", description = "Series name (legacy option, please use --series instead)")
 		String seriesName = "";
 		
-		@Option(names = {"--dims"}, defaultValue = "", description = "Swap dimensions. "
-				+ "This should be a String of the form XYCZT, ordered according to how the image plans should be interpreted.")
 		String swapDimensions = null;
 
 		// Specific options used by some Bio-Formats readers, e.g. Map.of("zeissczi.autostitch", "false")
-		@Option(names = {"--bfOptions"}, description = "Bio-Formats reader options")
 		Map<String, String> readerOptions = new LinkedHashMap<>();
 		
-		@Unmatched
 		List<String> unmatched = new ArrayList<>();
 		
 		BioFormatsArgs() {}
@@ -1731,8 +1725,20 @@ public class BioFormatsImageServer extends AbstractTileableImageServer {
 		}
 		
 		static BioFormatsArgs parse(String[] args) {
+			// Declare the options explicitly so the parser also works under IKVM's reflection bridge.
+			var spec = CommandSpec.create()
+					.addOption(OptionSpec.builder("--series", "-s").type(int.class).build())
+					.addOption(OptionSpec.builder("--name", "-n").type(String.class).build())
+					.addOption(OptionSpec.builder("--dims").type(String.class).build())
+					.addOption(OptionSpec.builder("--bfOptions").type(Map.class)
+							.auxiliaryTypes(String.class, String.class).build());
+			var result = new CommandLine(spec).setUnmatchedArgumentsAllowed(true).parseArgs(args);
 			var bfArgs = new BioFormatsArgs();
-			new CommandLine(bfArgs).parseArgs(args);
+			bfArgs.series = result.matchedOptionValue("--series", -1);
+			bfArgs.seriesName = result.matchedOptionValue("--name", "");
+			bfArgs.swapDimensions = result.matchedOptionValue("--dims", "");
+			bfArgs.readerOptions.putAll(result.matchedOptionValue("--bfOptions", Map.<String, String>of()));
+			bfArgs.unmatched.addAll(result.unmatched());
 			return bfArgs;
 		}
 

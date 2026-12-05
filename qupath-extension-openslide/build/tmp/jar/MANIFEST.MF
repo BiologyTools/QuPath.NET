@@ -1,6 +1,6 @@
 Manifest-Version: 1.0
 Implementation-Vendor: QuPath developers
 Implementation-Version: 0.4.4
-QuPath-build-time: 2026-12-04, 20:54
+QuPath-build-time: 2026-12-05, 21:25
 Automatic-Module-Name: io.github.qupath.extension.openslide
 
